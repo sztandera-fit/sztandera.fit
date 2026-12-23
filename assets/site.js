@@ -1,10 +1,17 @@
 'use strict';
 // Po wyczerpaniu miejsc ustaw false i prześlij zmieniony plik.
-const STYCZEN_DOSTEPNY = true;
+const STYCZEN_Z_ANALIZA = true;
+const STYCZEN_BEZ_ANALIZY = true;
 
-// Początek 1 stycznia 2027 w Polsce (CET).
-const START_MEDYCZNEGO = Date.parse('2027-01-01T00:00:00+01:00');
-const januaryOpen = now => STYCZEN_DOSTEPNY && now < START_MEDYCZNEGO;
+// Rezerwacja do końca stycznia włącznie, według czasu polskiego.
+const KONIEC_OFERTY = Date.parse('2027-02-01T00:00:00+01:00');
+function januaryOffers(now) {
+  const valid = now < KONIEC_OFERTY;
+  const medicalFirst = valid && STYCZEN_Z_ANALIZA;
+  const medical = valid && STYCZEN_BEZ_ANALIZY;
+  return { '': medicalFirst || medical, medicalFirst, medical,
+    both: medicalFirst && medical, medicalOnly: medical && !medicalFirst };
+}
 document.documentElement.classList.add('js');
 
 const menu = document.querySelector('.menu-switch');
@@ -30,52 +37,29 @@ if (menu && nav) {
   window.matchMedia('(max-width: 930px)').addEventListener('change', () => displayMenu(false));
 }
 
-const modes = document.querySelector('.price-modes');
-if (modes) {
-  const changePrice = mode => {
-    const first = mode === 'first';
-    for (const btn of modes.querySelectorAll('button')) {
-      btn.setAttribute('aria-pressed', String(mode === btn.dataset.mode));
-    }
-    for (const price of document.querySelectorAll('[data-fee]')) {
-      price.textContent = (first ? price.dataset.total : price.dataset.fee) + ' zł';
-    }
-    for (const extra of document.querySelectorAll('.plus')) extra.hidden = !first;
-    for (const per of document.querySelectorAll('.per')) per.hidden = first;
-  };
-  modes.querySelectorAll('button').forEach(btn =>
-    btn.addEventListener('click', () => changePrice(btn.dataset.mode)));
-  modes.hidden = false;
-}
+const seasonal = document.querySelectorAll('[data-deal]');
+const standard = document.querySelectorAll('[data-outside-deal]');
 
-const january = document.querySelector('[data-january]');
-if (january) {
+if (seasonal.length) {
   function showAvailability() {
-    const now = Date.now();
-    document.querySelectorAll('[data-before-launch]').forEach(label => label.hidden = now >= START_MEDYCZNEGO);
-    january.hidden = !januaryOpen(now);
-    document.querySelectorAll('[data-offer-link]').forEach(link => link.hidden = january.hidden);
-    document.querySelectorAll('[data-regular-link]').forEach(link => link.hidden = !january.hidden);
+    const active = januaryOffers(Date.now());
+    for (const el of seasonal) el.hidden = !active[el.dataset.deal];
+    for (const el of standard) el.hidden = active[el.dataset.outsideDeal];
   }
   window.addEventListener('pageshow', showAvailability);
   document.addEventListener('visibilitychange', showAvailability);
   function refreshDate() {
     showAvailability();
-    const left = START_MEDYCZNEGO - Date.now();
+    const left = KONIEC_OFERTY - Date.now();
     if (left > 0) setTimeout(refreshDate, Math.min(2147483000, left + 50));
   }
   refreshDate();
 }
 
-const filters = document.querySelectorAll('[data-filter]');
-const cards = document.querySelectorAll('[data-category]');
-for (const button of filters) button.addEventListener('click', () => {
-  const tag = button.dataset.filter;
-  let count = 0;
-  filters.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-  cards.forEach(card => {
-    card.hidden = tag !== '*' && card.dataset.category !== tag;
-    if (!card.hidden) count++;
+const first = document.getElementById('pierwsze-spotkanie');
+if (first) {
+  document.querySelectorAll('a[href="#pierwsze-spotkanie"]').forEach(link => {
+    link.addEventListener('click', () => { first.open = true; });
   });
-  document.getElementById('result-count').textContent = 'Liczba wpisów: ' + count;
-});
+  if (location.hash === '#pierwsze-spotkanie') first.open = true;
+}
